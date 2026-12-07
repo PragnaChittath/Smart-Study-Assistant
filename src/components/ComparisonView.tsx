@@ -230,7 +230,7 @@ export const ComparisonView: React.FC<ComparisonViewProps> = ({ studySet, onUpda
               </button>
             </div>
             <p className="text-xs text-slate-400">
-              Instruct Gemini to spotlight a specific analytical angle across your documents (e.g. theoretical discrepancies, mathematical derivations, clinical differences, or timeline variations).
+              Instruct AI to spotlight a specific analytical angle across your documents (e.g. theoretical discrepancies, mathematical derivations, clinical differences, or timeline variations).
             </p>
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-slate-300">Custom Focus Prompt / Lens</label>

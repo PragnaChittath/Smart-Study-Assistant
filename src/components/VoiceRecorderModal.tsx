@@ -27,7 +27,7 @@ export const VoiceRecorderModal: React.FC<VoiceRecorderModalProps> = ({
   onClose,
   onAudioReady,
   title = 'Voice Query / Spoken Note',
-  subtitle = 'Speak your question or lecture in any language. Gemini will process it multimodally.',
+  subtitle = 'Speak your question or lecture in any language. Whisper AI will transcribe and process it.',
 }) => {
   const [isRecording, setIsRecording] = useState(false);
   const [recordingDuration, setRecordingDuration] = useState(0);
@@ -266,7 +266,7 @@ export const VoiceRecorderModal: React.FC<VoiceRecorderModalProps> = ({
             <div>
               <span className="font-semibold text-slate-100">Multilingual Multimodal Audio:</span>
               <p className="text-[11px] text-slate-300 mt-0.5">
-                Speak or upload in <strong>any language</strong> (English, Spanish, Hindi, French, Telugu, Mandarin, Arabic, Japanese, German, etc.). Gemini AI processes the raw audio directly!
+                Speak or upload in <strong>any language</strong> (English, Spanish, Hindi, French, Telugu, Mandarin, Arabic, Japanese, German, etc.). Groq Whisper transcribes and processes your audio!
               </p>
             </div>
           </div>
@@ -384,7 +384,7 @@ export const VoiceRecorderModal: React.FC<VoiceRecorderModalProps> = ({
                     {(audioBlob as any)?.name || 'Spoken Voice Recording'}
                   </p>
                   <p className="text-[10px] text-slate-400">
-                    {audioBlob ? `${(audioBlob.size / 1024).toFixed(1)} KB` : ''} • Ready for Gemini Multimodal Analysis
+                    {audioBlob ? `${(audioBlob.size / 1024).toFixed(1)} KB` : ''} • Ready for Whisper & AI Multimodal Analysis
                   </p>
                 </div>
               </div>

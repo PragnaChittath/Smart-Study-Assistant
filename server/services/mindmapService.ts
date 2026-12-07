@@ -1,5 +1,18 @@
-import { Type } from '@google/genai';
-import { acquireGeminiEngine, executeResilientModelCall } from '../aiClient.ts';
+export const Type = {
+  OBJECT: 'OBJECT',
+  STRING: 'STRING',
+  ARRAY: 'ARRAY',
+  INTEGER: 'INTEGER',
+  NUMBER: 'NUMBER',
+  BOOLEAN: 'BOOLEAN',
+} as const;
+
+import {
+  acquireGroqEngine,
+  executeResilientModelCall,
+  DEFAULT_GROQ_PRIMARY_MODEL,
+  DEFAULT_GROQ_FALLBACK_MODELS,
+} from '../aiClient.ts';
 
 export const mindmapSchemaDefinition = {
   type: Type.OBJECT,
@@ -31,7 +44,7 @@ export class ConceptDiagramService {
     studyContext: any;
     layoutStyle?: 'flowchart-td' | 'flowchart-lr';
   }) {
-    const aiEngine = acquireGeminiEngine();
+    const aiEngine = acquireGroqEngine();
     const layout = payload.layoutStyle || 'flowchart-td';
     const direction = layout === 'flowchart-lr' ? 'LR' : 'TD';
 
@@ -81,15 +94,20 @@ You must return valid JSON with this exact structure:
           temperature: 0.35,
         },
       }),
-      'gemini-3.1-flash-lite',
-      ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-3.7-flash']
+      DEFAULT_GROQ_PRIMARY_MODEL,
+      DEFAULT_GROQ_FALLBACK_MODELS
     );
 
     const raw = executionResult.parsedJson || {};
+    const finalMermaid =
+      raw.mermaidSyntax ||
+      `flowchart ${direction}\n  root["${title.replace(/"/g, "'")}"]\n  root --> sub1["Overview"]\n  root --> sub2["Key Concepts"]`;
+
     return {
       title: raw.title || title,
       overview: raw.overview || 'Concept hierarchy map',
-      mermaidSyntax: raw.mermaidSyntax || `flowchart ${direction}\n  root["${title.replace(/"/g, "'")}"]\n  root --> sub1["Overview"]\n  root --> sub2["Key Concepts"]`,
+      mermaidSyntax: finalMermaid,
+      code: finalMermaid,
       layoutStyle: layout,
       keyThemes: Array.isArray(raw.keyThemes) && raw.keyThemes.length > 0
         ? raw.keyThemes

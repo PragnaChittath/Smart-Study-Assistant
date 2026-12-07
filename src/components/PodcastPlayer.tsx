@@ -204,7 +204,7 @@ export const PodcastPlayer: React.FC<PodcastPlayerProps> = ({
     return () => clearInterval(interval);
   }, [isGenerating]);
 
-  // 2. Generate Podcast from Gemini API with dual independent languages
+  // 2. Generate Podcast from AI API with dual independent languages
   const handleGeneratePodcast = async (
     overrideH1Code?: string,
     overrideH2Code?: string

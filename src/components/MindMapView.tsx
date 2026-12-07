@@ -592,7 +592,7 @@ export const MindMapView: React.FC<MindMapViewProps> = ({
               onClick={() => handleGenerateMindMap(selectedLayout)}
               disabled={isGenerating}
               className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-lg shadow-indigo-600/25 transition active:scale-95 cursor-pointer flex items-center gap-2 disabled:opacity-50"
-              title="Regenerate Concept Diagram with Gemini"
+              title="Regenerate Concept Diagram with AI"
             >
               <RefreshCw className={`w-4 h-4 ${isGenerating ? 'animate-spin' : ''}`} />
               <span>{isGenerating ? 'Regenerating...' : 'Regenerate'}</span>

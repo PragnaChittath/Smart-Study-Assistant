@@ -955,7 +955,7 @@ export const NoteUploader: React.FC<NoteUploaderProps> = ({
                             </span>
                           </div>
                           <p className="text-[11px] text-slate-300 mt-1 leading-relaxed">
-                            Gemini will perform a structured side-by-side comparative analysis: highlighting key similarities, distinct differences, contradicting statements, and a consolidated synthesized takeaway in a neat markdown comparison table.
+                            AI will perform a structured side-by-side comparative analysis: highlighting key similarities, distinct differences, contradicting statements, and a consolidated synthesized takeaway in a neat markdown comparison table.
                           </p>
                         </div>
                       </div>
@@ -976,7 +976,7 @@ export const NoteUploader: React.FC<NoteUploaderProps> = ({
                     <div className="p-3.5 rounded-2xl bg-indigo-950/40 border border-indigo-500/20 text-xs text-indigo-200 flex items-start gap-2.5">
                       <Sparkles className="w-4 h-4 text-indigo-400 shrink-0 mt-0.5" />
                       <span className="leading-relaxed">
-                        <strong>Multimodal Vision &amp; Speech Analysis:</strong> Gemini AI will analyze diagrams, handwritten notes, textbook pages, formulas, and spoken recordings to build a structured study set.
+                        <strong>Multimodal Vision &amp; Whisper Speech Analysis:</strong> AI will analyze diagrams, handwritten notes, textbook pages, formulas, and spoken recordings to build a structured study set.
                       </span>
                     </div>
                   )}
@@ -1298,7 +1298,7 @@ export const NoteUploader: React.FC<NoteUploaderProps> = ({
                       ? 'Listening to Audio & Generating Study Set...'
                       : selectedFiles.length > 1
                       ? 'Synthesizing Multi-File Study Set...'
-                      : 'Gemini AI Generating Study Set...'}
+                      : 'AI Generating Study Set...'}
                   </span>
                 </>
               ) : (
