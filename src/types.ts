@@ -1,7 +1,9 @@
 export interface Flashcard {
   id: string;
-  front: string;
-  back: string;
+  front: string; // Concept / Term
+  back: string;  // Core Definition / Answer
+  explanation?: string; // Beginner-friendly explanation
+  example?: string;     // Concrete real-world example
   category?: string;
   difficulty?: 'easy' | 'medium' | 'hard';
   mastered?: boolean;

@@ -139,13 +139,15 @@ export function flashcardDeckReducer(
 }
 
 export function exportDeckToAnkiCSV(cards: Flashcard[], deckTitle?: string): void {
-  const header = ['Front', 'Back', 'Category', 'Difficulty'];
+  const header = ['Front', 'Back', 'Explanation', 'Example', 'Category', 'Difficulty'];
   const formattedRows = [header];
 
   for (const card of cards) {
     formattedRows.push([
-      `"${card.front.replace(/"/g, '""')}"`,
-      `"${card.back.replace(/"/g, '""')}"`,
+      `"${(card.front || '').replace(/"/g, '""')}"`,
+      `"${(card.back || '').replace(/"/g, '""')}"`,
+      `"${(card.explanation || '').replace(/"/g, '""')}"`,
+      `"${(card.example || '').replace(/"/g, '""')}"`,
       `"${card.category || ''}"`,
       `"${card.difficulty || ''}"`,
     ]);

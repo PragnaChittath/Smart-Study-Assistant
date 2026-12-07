@@ -93,14 +93,13 @@ export function generateMarkdownExport(studySet: StudySet): string {
   // 4. FLASHCARDS
   md += `## Flashcards\n\n`;
   if (studySet.flashcards && studySet.flashcards.length > 0) {
-    md += `| # | Question / Prompt | Answer / Definition | Category |\n`;
-    md += `|---|---|---|---|\n`;
     studySet.flashcards.forEach((fc, idx) => {
-      const cleanFront = fc.front.replace(/\|/g, '-').replace(/\n/g, ' ');
-      const cleanBack = fc.back.replace(/\|/g, '-').replace(/\n/g, ' ');
-      md += `| ${idx + 1} | ${cleanFront} | ${cleanBack} | ${fc.category || 'General'} |\n`;
+      md += `### Card ${idx + 1}: ${fc.front} (${fc.category || 'General'})\n\n`;
+      md += `- **Definition**: ${fc.back}\n`;
+      if (fc.explanation) md += `- **Explanation**: ${fc.explanation}\n`;
+      if (fc.example) md += `- **Example**: *${fc.example}*\n`;
+      md += `\n`;
     });
-    md += `\n`;
   } else {
     md += `*No flashcards created for this study set.*\n\n`;
   }
@@ -202,8 +201,11 @@ export function generateTextExport(studySet: StudySet): string {
   if (studySet.flashcards?.length) {
     studySet.flashcards.forEach((fc, idx) => {
       txt += `[Card ${idx + 1}] (${fc.category || 'General'})\n`;
-      txt += `  Q: ${fc.front}\n`;
-      txt += `  A: ${fc.back}\n\n`;
+      txt += `  Concept: ${fc.front}\n`;
+      txt += `  Definition: ${fc.back}\n`;
+      if (fc.explanation) txt += `  Explanation: ${fc.explanation}\n`;
+      if (fc.example) txt += `  Example: ${fc.example}\n`;
+      txt += `\n`;
     });
   } else {
     txt += `(No flashcards)\n\n`;

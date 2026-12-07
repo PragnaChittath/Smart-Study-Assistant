@@ -165,18 +165,18 @@ export const FlashcardDeck: React.FC<FlashcardDeckProps> = ({ flashcards: initia
       {/* 3D FLASHCARD CANVAS */}
       <div
         onClick={() => dispatch({ type: 'TOGGLE_FLIP' })}
-        className="relative w-full h-80 sm:h-96 cursor-pointer group perspective-1000 select-none"
+        className="relative w-full h-88 sm:h-[400px] cursor-pointer group perspective-1000 select-none"
       >
         <div
           className={`w-full h-full duration-500 transition-all transform-style-3d ${
             faceFlipped ? 'rotate-y-180' : ''
           }`}
         >
-          {/* FRONT FACE */}
-          <div className="absolute inset-0 w-full h-full rounded-3xl bg-slate-900 border-2 border-indigo-500/30 group-hover:border-indigo-500/60 shadow-2xl p-8 flex flex-col justify-between backface-hidden transition-colors">
+          {/* FRONT FACE: CONCEPT NAME / TERM */}
+          <div className="absolute inset-0 w-full h-full rounded-3xl bg-slate-900 border-2 border-indigo-500/30 group-hover:border-indigo-500/60 shadow-2xl p-6 sm:p-8 flex flex-col justify-between backface-hidden transition-colors">
             <div className="flex items-center justify-between text-xs text-slate-400">
               <span className="px-3 py-1 rounded-full bg-slate-800 border border-slate-700 font-bold text-indigo-300">
-                {activeCard?.category || 'Question'}
+                {activeCard?.category || 'Concept'}
               </span>
 
               <div className="flex items-center gap-2.5">
@@ -201,26 +201,41 @@ export const FlashcardDeck: React.FC<FlashcardDeckProps> = ({ flashcards: initia
               </div>
             </div>
 
-            <div className="text-center px-6 my-auto">
-              <span className="text-xs font-bold text-slate-500 uppercase tracking-widest block mb-3">
-                Prompt / Concept
+            <div className="text-center px-4 sm:px-6 my-auto space-y-3">
+              <span className="text-[11px] font-bold text-indigo-400/90 uppercase tracking-widest block">
+                Concept / Term
               </span>
-              <p className="text-lg sm:text-2xl font-bold text-slate-100 leading-snug">
+              <p className="text-xl sm:text-2xl md:text-3xl font-extrabold text-slate-100 leading-snug">
                 {activeCard?.front}
               </p>
+              {activeCard?.difficulty && (
+                <div className="inline-block mt-1">
+                  <span
+                    className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${
+                      activeCard.difficulty === 'hard'
+                        ? 'bg-rose-500/10 text-rose-300 border-rose-500/30'
+                        : activeCard.difficulty === 'easy'
+                        ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30'
+                        : 'bg-amber-500/10 text-amber-300 border-amber-500/30'
+                    }`}
+                  >
+                    {activeCard.difficulty}
+                  </span>
+                </div>
+              )}
             </div>
 
             <div className="flex items-center justify-center gap-2 text-xs text-indigo-400 font-semibold">
               <RotateCw className="w-3.5 h-3.5" />
-              <span>Click card or press Space to reveal answer</span>
+              <span>Click card or press Space to reveal definition & explanation</span>
             </div>
           </div>
 
-          {/* BACK FACE */}
-          <div className="absolute inset-0 w-full h-full rounded-3xl bg-indigo-950/90 border-2 border-indigo-500/50 shadow-2xl p-8 flex flex-col justify-between backface-hidden rotate-y-180">
-            <div className="flex items-center justify-between text-xs text-indigo-300">
+          {/* BACK FACE: DEFINITION, EXPLANATION, EXAMPLE */}
+          <div className="absolute inset-0 w-full h-full rounded-3xl bg-indigo-950/95 border-2 border-indigo-500/50 shadow-2xl p-6 sm:p-7 flex flex-col justify-between backface-hidden rotate-y-180 overflow-y-auto">
+            <div className="flex items-center justify-between text-xs text-indigo-300 shrink-0">
               <span className="px-3 py-1 rounded-full bg-indigo-900/90 border border-indigo-500/40 font-bold">
-                Answer / Explanation
+                Definition & Context
               </span>
 
               <button
@@ -237,13 +252,44 @@ export const FlashcardDeck: React.FC<FlashcardDeckProps> = ({ flashcards: initia
               </button>
             </div>
 
-            <div className="text-center px-6 my-auto">
-              <p className="text-base sm:text-xl font-semibold text-slate-100 leading-relaxed">
-                {activeCard?.back}
-              </p>
+            {/* Structured Content Container */}
+            <div className="space-y-3 my-auto py-2 text-left">
+              {/* Definition */}
+              <div>
+                <span className="text-[10px] font-bold text-indigo-300/80 uppercase tracking-wider block mb-1">
+                  Core Definition
+                </span>
+                <p className="text-sm sm:text-base font-semibold text-slate-100 leading-relaxed">
+                  {activeCard?.back}
+                </p>
+              </div>
+
+              {/* Beginner-friendly Explanation */}
+              {activeCard?.explanation && (
+                <div className="bg-indigo-900/30 border border-indigo-500/25 rounded-2xl p-3 text-xs">
+                  <span className="text-[10px] font-bold text-indigo-300 uppercase tracking-wider block mb-0.5">
+                    Simplified Explanation
+                  </span>
+                  <p className="text-indigo-100/90 leading-relaxed">
+                    {activeCard.explanation}
+                  </p>
+                </div>
+              )}
+
+              {/* Real-World Concrete Example */}
+              {activeCard?.example && (
+                <div className="bg-violet-950/40 border border-violet-500/25 rounded-2xl p-3 text-xs">
+                  <span className="text-[10px] font-bold text-violet-300 uppercase tracking-wider block mb-0.5">
+                    Real-World Example
+                  </span>
+                  <p className="text-violet-200/90 leading-relaxed italic">
+                    "{activeCard.example}"
+                  </p>
+                </div>
+              )}
             </div>
 
-            <div className="flex items-center justify-center gap-2 text-xs text-indigo-300 font-semibold">
+            <div className="flex items-center justify-center gap-2 text-xs text-indigo-300 font-semibold shrink-0 pt-1">
               <RotateCw className="w-3.5 h-3.5" />
               <span>Click to flip back</span>
             </div>

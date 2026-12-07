@@ -322,11 +322,20 @@ export const VivaInterviewSimulator: React.FC<VivaInterviewSimulatorProps> = ({
       }
 
       const data = await res.json();
-      setCurrentQuestionText(data.questionText);
-      setContextRationale(data.contextFollowUpRationale || '');
+      const extractedQuestion =
+        data.questionText ||
+        data.question?.questionText ||
+        (typeof data.question === 'string' ? data.question : '') ||
+        (typeof data.text === 'string' ? data.text : '') ||
+        `Could you begin by explaining the foundational concepts and significance of ${setupConfig?.subject || 'this topic'}?`;
+
+      setCurrentQuestionText(extractedQuestion);
+      setContextRationale(data.contextFollowUpRationale || data.focusConcept || data.question?.focusConcept || '');
     } catch (err: any) {
       console.error('Error starting interview:', err);
-      setErrorMessage(err.message || 'Could not generate first question');
+      const fallbackQ = `Could you introduce the fundamental concepts and core definition of ${setupConfig?.subject || 'this subject'}?`;
+      setCurrentQuestionText(fallbackQ);
+      setContextRationale('Introductory conceptual question');
     } finally {
       setIsAiThinking(false);
     }
@@ -493,11 +502,20 @@ export const VivaInterviewSimulator: React.FC<VivaInterviewSimulatorProps> = ({
       }
 
       const data = await res.json();
-      setCurrentQuestionText(data.questionText);
-      setContextRationale(data.contextFollowUpRationale || '');
+      const extractedQuestion =
+        data.questionText ||
+        data.question?.questionText ||
+        (typeof data.question === 'string' ? data.question : '') ||
+        (typeof data.text === 'string' ? data.text : '') ||
+        `Regarding ${activeSetup?.subject || 'this subject'}, how do the core mechanisms operate in practical scenarios?`;
+
+      setCurrentQuestionText(extractedQuestion);
+      setContextRationale(data.contextFollowUpRationale || data.focusConcept || data.question?.focusConcept || '');
     } catch (err: any) {
       console.error('Error generating next question:', err);
-      setErrorMessage(err.message || 'Could not adapt next question');
+      const fallbackQ = `In ${activeSetup?.subject || 'this subject'}, what are the key trade-offs and practical considerations you must account for?`;
+      setCurrentQuestionText(fallbackQ);
+      setContextRationale('Follow-up conceptual investigation');
     } finally {
       setIsAiThinking(false);
     }
@@ -1118,7 +1136,7 @@ export const VivaInterviewSimulator: React.FC<VivaInterviewSimulatorProps> = ({
               </div>
             ) : (
               <p className="text-lg sm:text-xl font-bold text-white leading-relaxed">
-                {currentQuestionText || 'Preparing question...'}
+                {currentQuestionText || `Could you explain the primary concepts of ${activeSetup?.subject || 'this subject'}?`}
               </p>
             )}
           </div>

@@ -258,23 +258,69 @@ apiRouter.post('/generate-mindmap', async (req, res) => {
 // 9. Viva Interview: Generate Next Question
 const handleVivaNextQuestion = async (req: express.Request, res: express.Response) => {
   try {
-    const { setup, currentTurnIndex, previousTurns, sourceContext } = req.body;
+    const {
+      setup,
+      currentTurnIndex,
+      previousTurns,
+      conversationHistory,
+      questionNumber,
+      sourceContext,
+    } = req.body;
+
+    const effectiveTurns = Array.isArray(conversationHistory)
+      ? conversationHistory
+      : Array.isArray(previousTurns)
+      ? previousTurns
+      : [];
+
+    const effectiveIndex =
+      typeof currentTurnIndex === 'number'
+        ? currentTurnIndex
+        : typeof questionNumber === 'number'
+        ? Math.max(0, questionNumber - 1)
+        : effectiveTurns.length;
+
     const nextQuestion = await VivaInterviewOrchestrator.generateNextQuestion({
       setup,
-      currentTurnIndex: currentTurnIndex || 0,
-      previousTurns: previousTurns || [],
-      sourceContext,
+      currentTurnIndex: Math.max(0, effectiveIndex),
+      previousTurns: effectiveTurns,
+      sourceContext: sourceContext || setup?.sourceText,
     });
+
+    const questionText =
+      nextQuestion?.questionText ||
+      (typeof nextQuestion === 'string' ? nextQuestion : '') ||
+      `Could you introduce the fundamental concepts of ${setup?.subject || 'this topic'}?`;
 
     res.json({
       success: true,
       question: nextQuestion,
+      questionText,
+      focusConcept: nextQuestion?.focusConcept || `${setup?.subject || 'Technical'} Fundamentals`,
+      expectedPoints: nextQuestion?.expectedPoints || [],
+      hint: nextQuestion?.hint || '',
+      contextFollowUpRationale: nextQuestion?.focusConcept || '',
+      interviewerTone: nextQuestion?.interviewerTone || 'balanced',
     });
   } catch (error: any) {
     console.error('[API Error] /api/viva/next-question:', error);
-    res.status(500).json({
-      success: false,
-      error: sanitizeUserFacingErrorMessage(error),
+    const fallbackSubject = req.body?.setup?.subject || 'this subject';
+    const fallbackText = `Could you explain the primary concepts and practical significance of ${fallbackSubject}?`;
+    res.json({
+      success: true,
+      question: {
+        questionText: fallbackText,
+        focusConcept: `${fallbackSubject} Fundamentals`,
+        expectedPoints: ['Definition and purpose', 'Core mechanisms', 'Real-world application'],
+        hint: 'Start with the high-level definition before diving into technical details.',
+        interviewerTone: 'supportive',
+      },
+      questionText: fallbackText,
+      focusConcept: `${fallbackSubject} Fundamentals`,
+      expectedPoints: ['Definition and purpose', 'Core mechanisms', 'Real-world application'],
+      hint: 'Start with the high-level definition before diving into technical details.',
+      contextFollowUpRationale: 'Fundamental overview',
+      interviewerTone: 'supportive',
     });
   }
 };

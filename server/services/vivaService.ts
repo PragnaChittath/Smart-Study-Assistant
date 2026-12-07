@@ -7,6 +7,69 @@ import {
 } from '../aiClient.ts';
 
 export class VivaInterviewOrchestrator {
+  private static createFallbackQuestion(
+    subject: string,
+    currentTurnIndex: number,
+    sourceContext?: string
+  ): {
+    questionText: string;
+    focusConcept: string;
+    expectedPoints: string[];
+    hint: string;
+    interviewerTone: string;
+  } {
+    let contextualTopic = subject;
+    if (sourceContext && sourceContext.trim()) {
+      const candidateLines = sourceContext
+        .split('\n')
+        .map((l) => l.trim())
+        .filter((l) => l.length > 5 && l.length < 80);
+      if (candidateLines.length > 0) {
+        contextualTopic = candidateLines[currentTurnIndex % candidateLines.length].replace(/^[-#*0-9.]+\s*/, '');
+      }
+    }
+
+    const questionBank = [
+      {
+        questionText: `Could you introduce the fundamental concepts and core definition of ${contextualTopic}?`,
+        focusConcept: `${contextualTopic} Fundamentals`,
+        expectedPoints: ['Clear definition and origin', 'Core objectives and scope', 'Key terminology'],
+        hint: 'Start with a high-level summary before detailing underlying principles.',
+        interviewerTone: 'welcoming',
+      },
+      {
+        questionText: `What are the primary operational mechanisms and structural components of ${contextualTopic}?`,
+        focusConcept: `${contextualTopic} Architecture`,
+        expectedPoints: ['Key component interactions', 'Data flow or logical sequence', 'Essential requirements'],
+        hint: 'Think about how the different pieces connect to produce the outcome.',
+        interviewerTone: 'probing',
+      },
+      {
+        questionText: `Can you compare ${contextualTopic} with alternative approaches or discuss key trade-offs and edge cases?`,
+        focusConcept: `${contextualTopic} Trade-offs & Comparisons`,
+        expectedPoints: ['Advantages vs. alternatives', 'Performance or conceptual bottlenecks', 'Ideal conditions for application'],
+        hint: 'Focus on where this approach excels and where it faces limitations.',
+        interviewerTone: 'challenging',
+      },
+      {
+        questionText: `Describe a practical real-world scenario where you would apply ${contextualTopic}, and how you would troubleshoot common errors.`,
+        focusConcept: `${contextualTopic} Practical Implementation`,
+        expectedPoints: ['Specific use-case scenario', 'Diagnostic indicators', 'Resolution strategies'],
+        hint: 'Walk through an applied case step-by-step.',
+        interviewerTone: 'applied',
+      },
+      {
+        questionText: `How would you evaluate, scale, or optimize an end-to-end system utilizing ${contextualTopic}?`,
+        focusConcept: `${contextualTopic} Advanced Optimization`,
+        expectedPoints: ['Optimization levers', 'Efficiency metrics', 'Long-term maintainability'],
+        hint: 'Consider efficiency, scalability, and robust edge-case handling.',
+        interviewerTone: 'synthesis',
+      },
+    ];
+
+    return questionBank[currentTurnIndex % questionBank.length];
+  }
+
   public static async generateNextQuestion(payload: {
     setup: any;
     currentTurnIndex: number;
@@ -56,21 +119,38 @@ Generate Question #${currentTurnIndex + 1} for the candidate in valid JSON forma
   "interviewerTone": "probing"
 }`;
 
-    const executionResult = await executeResilientModelCall(
-      aiEngine,
-      () => ({
-        contents: promptText,
-        config: {
-          systemInstruction,
-          responseMimeType: 'application/json',
-          temperature: 0.45,
-        },
-      }),
-      DEFAULT_GROQ_PRIMARY_MODEL,
-      DEFAULT_GROQ_FALLBACK_MODELS
-    );
+    try {
+      const executionResult = await executeResilientModelCall(
+        aiEngine,
+        () => ({
+          contents: promptText,
+          config: {
+            systemInstruction,
+            responseMimeType: 'application/json',
+            temperature: 0.45,
+          },
+        }),
+        DEFAULT_GROQ_PRIMARY_MODEL,
+        DEFAULT_GROQ_FALLBACK_MODELS
+      );
 
-    return executionResult.parsedJson;
+      const parsed = executionResult.parsedJson;
+      if (parsed && typeof parsed.questionText === 'string' && parsed.questionText.trim()) {
+        return {
+          questionText: parsed.questionText.trim(),
+          focusConcept: parsed.focusConcept || `${subject} Concept`,
+          expectedPoints: Array.isArray(parsed.expectedPoints) && parsed.expectedPoints.length > 0
+            ? parsed.expectedPoints
+            : ['Conceptual clarity', 'Clear reasoning', 'Practical application'],
+          hint: parsed.hint || 'Reflect on core definitions and practical examples.',
+          interviewerTone: parsed.interviewerTone || 'probing',
+        };
+      }
+    } catch (err: any) {
+      console.warn('Groq model call failed for next viva question, using fallback question:', err?.message);
+    }
+
+    return this.createFallbackQuestion(subject, currentTurnIndex, sourceContext);
   }
 
   public static async transcribeCandidateSpeech(payload: {

@@ -72,12 +72,14 @@ export const studyPlanSchemaDefinition = {
       items: {
         type: Type.OBJECT,
         properties: {
-          front: { type: Type.STRING, description: 'Active recall question or conceptual trigger' },
-          back: { type: Type.STRING, description: 'Clear, comprehensive explanation or answer' },
+          front: { type: Type.STRING, description: 'Concept name or specific active recall term (e.g. "Gradient Descent", "Photosynthesis")' },
+          back: { type: Type.STRING, description: 'Precise core definition and theoretical meaning' },
+          explanation: { type: Type.STRING, description: 'Simple, intuitive beginner-friendly explanation of why or how this concept functions' },
+          example: { type: Type.STRING, description: 'Concrete real-world example or practical scenario demonstrating this concept' },
           category: { type: Type.STRING },
           difficulty: { type: Type.STRING, description: 'easy, medium, or hard' },
         },
-        required: ['front', 'back'],
+        required: ['front', 'back', 'explanation', 'example'],
       },
       description: '10 to 20 active-recall flashcard pairs designed for spaced repetition',
     },
@@ -258,7 +260,13 @@ PEDAGOGICAL DIRECTIVES:
    - keyConcepts: 5 to 10 modules with topic, details, and importance (high/medium/low).
    - glossary: 8 to 16 fundamental academic terms with precise definitions and contextual examples.
    - formulasOrRules: Explicit list of mathematical equations, laws, algorithms, or operational theorems.
-3. Flashcards: Construct ${targetFlashcardCount} active-recall flashcard pairs designed for spaced repetition.
+3. Flashcards: Construct ${targetFlashcardCount} active-recall flashcard pairs designed for spaced repetition. For each flashcard, provide:
+   - front: The concise, clear concept or term name (e.g. "Backpropagation", "Mitochondria", "QuickSort"). Never output generic labels like "Concept #1" or "Question 1".
+   - back: The rigorous academic definition.
+   - explanation: A clear, beginner-friendly explanation connecting why and how this concept works.
+   - example: A concrete, practical real-world application, calculation, or use-case illustrating the concept in action.
+   - category: Domain module or sub-topic.
+   - difficulty: 'easy', 'medium', or 'hard'.
 4. Quiz: Author ${targetQuizCount} multiple choice questions (with 4 options each, 0-indexed correct option, thorough explanation, and subtle hint).
 5. Language Fidelity: Output all content in ${chosenLang}. Keep standard technical terms and mathematical formulas intact.
 
@@ -344,19 +352,30 @@ Return ONLY a valid JSON structure conforming to the specified schema.`;
     };
 
     const normalizedFlashcards = Array.isArray(rawResult.flashcards) && rawResult.flashcards.length > 0
-      ? rawResult.flashcards.map((f: any, idx: number) => ({
-          id: `card_${Date.now()}_${idx + 1}`,
-          front: f.front || `Concept #${idx + 1}`,
-          back: f.back || `Explanation for Concept #${idx + 1}`,
-          category: f.category || 'Core Concepts',
-          difficulty: (['easy', 'medium', 'hard'].includes(f.difficulty) ? f.difficulty : 'medium') as 'easy' | 'medium' | 'hard',
-          mastered: false,
-        }))
+      ? rawResult.flashcards.map((f: any, idx: number) => {
+          const frontText = (f.front || f.concept || f.term || f.question || f.title || '').trim() || `Core Concept ${idx + 1}`;
+          const backText = (f.back || f.definition || f.answer || '').trim() || (typeof f.explanation === 'string' && f.explanation.trim() ? f.explanation.trim() : `Foundational definition and breakdown of ${frontText}.`);
+          const explanationText = (f.explanation || f.summary || f.details || f.context || '').trim() || `Intuitive breakdown of why ${frontText} is fundamental and how it functions in this subject.`;
+          const exampleText = (f.example || f.useCase || f.illustration || f.scenario || '').trim() || `Practical application: Implementing ${frontText} in domain problem-solving.`;
+
+          return {
+            id: `card_${Date.now()}_${idx + 1}`,
+            front: frontText,
+            back: backText,
+            explanation: explanationText,
+            example: exampleText,
+            category: f.category || 'Core Concepts',
+            difficulty: (['easy', 'medium', 'hard'].includes(f.difficulty) ? f.difficulty : (idx % 3 === 0 ? 'hard' : idx % 2 === 0 ? 'medium' : 'easy')) as 'easy' | 'medium' | 'hard',
+            mastered: false,
+          };
+        })
       : [
           {
             id: `card_${Date.now()}_1`,
-            front: 'What is the central theme of this study set?',
+            front: normalizedTitle,
             back: normalizedSummary.highLevelOverview.slice(0, 200),
+            explanation: 'Executive conceptual breakdown and overview of this study material.',
+            example: `Practical application of ${normalizedTitle} across real-world workflows.`,
             category: 'Overview',
             difficulty: 'easy' as const,
             mastered: false,
@@ -531,27 +550,70 @@ REQUIREMENTS:
       });
     }
 
-    // Build flashcards
+    // Build flashcards with real Concept Name, Definition, Explanation, and Example
     const flashcards: any[] = [];
-    for (let i = 0; i < Math.min(sentences.length, flashcardCount); i++) {
-      const s = sentences[i];
-      const words = s.split(' ');
-      if (words.length > 5) {
-        const promptKey = words.slice(0, 3).join(' ');
+
+    // 1. Primary source: glossary terms
+    for (let i = 0; i < glossary.length && flashcards.length < flashcardCount; i++) {
+      const g = glossary[i];
+      flashcards.push({
+        id: `card_fb_${Date.now()}_${i + 1}`,
+        front: g.term,
+        back: g.definition,
+        explanation: `Fundamental concept extracted from study materials explaining the core role of ${g.term}.`,
+        example: g.example || `Real-world scenario demonstrating ${g.term} in practice.`,
+        category: 'Glossary Terms',
+        difficulty: (i % 3 === 0 ? 'hard' : i % 2 === 0 ? 'medium' : 'easy') as 'easy' | 'medium' | 'hard',
+        mastered: false,
+      });
+    }
+
+    // 2. Secondary source: key concepts
+    for (let i = 0; i < concepts.length && flashcards.length < flashcardCount; i++) {
+      const c = concepts[i];
+      if (!flashcards.some((f) => f.front.toLowerCase() === c.topic.toLowerCase())) {
         flashcards.push({
-          front: `What is the significance of: "${promptKey}..."?`,
-          back: s,
-          category: 'Key Principles',
-          difficulty: i % 3 === 0 ? 'hard' : i % 2 === 0 ? 'medium' : 'easy',
+          id: `card_fb_${Date.now()}_${flashcards.length + 1}`,
+          front: c.topic,
+          back: c.details.length > 200 ? c.details.slice(0, 200) + '...' : c.details,
+          explanation: `Key module detailing the operational principles and theoretical framework of ${c.topic}.`,
+          example: `Practical case: Applying ${c.topic} in problem formulation.`,
+          category: 'Key Concepts',
+          difficulty: c.importance === 'high' ? 'hard' : c.importance === 'medium' ? 'medium' : 'easy',
+          mastered: false,
         });
       }
     }
+
+    // 3. Sentences with meaningful phrases
+    for (let i = 0; i < sentences.length && flashcards.length < flashcardCount; i++) {
+      const s = sentences[i];
+      const words = s.split(' ');
+      if (words.length > 5) {
+        const conceptName = words.slice(0, Math.min(4, words.length)).join(' ').replace(/[:.,]$/, '');
+        flashcards.push({
+          id: `card_fb_${Date.now()}_${flashcards.length + 1}`,
+          front: conceptName,
+          back: s,
+          explanation: `Contextual insight: ${s}`,
+          example: `Implementation: Utilizing ${conceptName} in domain problem solving.`,
+          category: 'Key Principles',
+          difficulty: (i % 3 === 0 ? 'hard' : i % 2 === 0 ? 'medium' : 'easy') as 'easy' | 'medium' | 'hard',
+          mastered: false,
+        });
+      }
+    }
+
     if (flashcards.length === 0) {
       flashcards.push({
-        front: `What is the central focus of ${derivedTitle}?`,
+        id: `card_fb_${Date.now()}_1`,
+        front: derivedTitle,
         back: cleanText.slice(0, 250),
+        explanation: 'Executive conceptual overview extracted directly from your study material.',
+        example: `Core application of ${derivedTitle} across technical workflows.`,
         category: 'Overview',
         difficulty: 'easy',
+        mastered: false,
       });
     }
 
