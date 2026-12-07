@@ -1,3 +1,4 @@
+import '../server/utils/domPolyfill.ts';
 import type { IncomingMessage, ServerResponse } from 'http';
 import app from '../server/app.ts';
 

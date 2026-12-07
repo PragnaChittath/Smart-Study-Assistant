@@ -1,3 +1,4 @@
+import './server/utils/domPolyfill.ts';
 import dotenv from 'dotenv';
 dotenv.config();
 

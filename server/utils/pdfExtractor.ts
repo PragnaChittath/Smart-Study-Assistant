@@ -1,3 +1,4 @@
+import './domPolyfill.ts';
 import { PDFParse } from 'pdf-parse';
 
 export interface PdfExtractionResult {
