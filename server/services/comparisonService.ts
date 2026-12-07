@@ -1,11 +1,16 @@
-import { acquireGeminiEngine, executeResilientModelCall } from '../aiClient.ts';
+const GROQ_API_URL = 'https://api.groq.com/openai/v1/chat/completions';
 
 export class ComparativeMatrixService {
   public static async executeComparison(payload: {
     studyContext: any;
     focus?: string;
   }) {
-    const aiEngine = acquireGeminiEngine();
+    const apiKey = process.env.GROQ_API_KEY;
+
+    if (!apiKey) {
+      throw new Error('GROQ_API_KEY is not configured.');
+    }
+
     const { studyContext, focus } = payload;
 
     const summaryStr =
@@ -13,42 +18,62 @@ export class ComparativeMatrixService {
         ? studyContext.summary
         : studyContext?.summary?.highLevelOverview || '';
 
+    const sourceFiles = Array.isArray(studyContext?.sourceFiles)
+      ? studyContext.sourceFiles
+      : [];
+
     const sourceContextText = `Title: ${studyContext?.title || 'Study Material'}
-Sources: ${(studyContext?.sourceFiles || []).join(', ') || 'Uploaded Materials'}
+
+Sources: ${sourceFiles.join(', ') || 'Uploaded Materials'}
+
 Summary Excerpt:
 ${summaryStr}
 
 Raw Context Excerpt:
-${(studyContext?.rawTextSnippet || '').slice(0, 10000)}`;
+${String(studyContext?.rawTextSnippet || '').slice(0, 10000)}`;
 
-    const promptDirectives = `You are a senior academic peer reviewer and comparative document analyst.
-Perform an in-depth, rigorous multi-source comparative intelligence analysis across the provided study documents and uploaded sources.
+    const prompt = `You are a senior academic peer reviewer and comparative document analyst.
 
-${focus ? `CRITICAL SPECIFIC FOCUS LENS:\n"${focus}"\n` : ''}
+Perform a rigorous comparative analysis of the provided study materials.
 
-INSPECTION OBJECTIVES:
-1. Executive Overview: Synthesize how the documents relate, whether they corroborate each other, build sequentially, or represent alternative methodologies.
-2. Key Similarities: Detail 4 to 8 shared foundational principles, overlapping concepts, or matching conclusions.
-3. Distinct Differences: Detail 4 to 8 divergent areas, differences in scope, mathematical derivations, or specific emphasis.
-4. Contradicting Statements: Detect any explicit discrepancies, conflicting dates, opposing claims, or differing definitions. For each, attribute statements to Source A vs Source B and provide reconciliation analysis.
-5. Markdown Comparison Table: Construct an exhaustive Markdown table with columns: | Dimension / Criterion | Source A Perspective | Source B Perspective | Synthesis / Resolution |.
-6. Synthesized Takeaway: Provide actionable summary guidance integrating all perspectives into a unified mental model.
+${focus ? `SPECIFIC FOCUS:\n${focus}\n` : ''}
+
+ANALYSIS REQUIREMENTS:
+
+1. Executive Overview: Explain how the documents relate, corroborate each other, build sequentially, or present alternative methodologies.
+2. Key Similarities: Identify 4 to 8 shared principles, overlapping concepts, or matching conclusions.
+3. Distinct Differences: Identify 4 to 8 differences in scope, methods, derivations, or emphasis.
+4. Contradictions: Identify explicit conflicting statements. Attribute each statement to its source. Do not invent contradictions if none exist.
+5. Markdown Comparison Table: Include columns for Dimension / Criterion, Source A Perspective, Source B Perspective, and Synthesis / Resolution.
+6. Synthesized Takeaway: Provide actionable guidance integrating the available perspectives.
+
+IMPORTANT:
+- Base conclusions only on the supplied material.
+- Do not invent source names, quotations, or facts.
+- If only one source is available, clearly state that a full two-source comparison is limited.
+- Distinguish actual contradictions from differences in emphasis.
 
 SOURCE MATERIALS:
 ${sourceContextText}
 
-You must return valid JSON with this exact structure:
+Return valid JSON only with this structure:
 {
-  "title": "Comparative Analysis: ${studyContext?.title || 'Documents'}",
+  "title": "Comparative Analysis",
   "overview": "Detailed executive synthesis",
   "comparedFiles": ["Source Document A", "Source Document B"],
-  "keySimilarities": ["Similarity 1", "Similarity 2"],
-  "distinctDifferences": ["Difference 1", "Difference 2"],
+  "keySimilarities": ["Similarity 1"],
+  "distinctDifferences": ["Difference 1"],
   "contradictingStatements": [
     {
       "claim": "The point of dispute",
-      "sourceA": { "sourceName": "Doc 1", "statement": "Assertion in doc 1" },
-      "sourceB": { "sourceName": "Doc 2", "statement": "Assertion in doc 2" },
+      "sourceA": {
+        "sourceName": "Document 1",
+        "statement": "Assertion in document 1"
+      },
+      "sourceB": {
+        "sourceName": "Document 2",
+        "statement": "Assertion in document 2"
+      },
       "analysis": "Reconciliation insight"
     }
   ],
@@ -56,31 +81,88 @@ You must return valid JSON with this exact structure:
   "synthesizedTakeaway": "Unified takeaway summary"
 }`;
 
-    const executionResult = await executeResilientModelCall(
-      aiEngine,
-      () => ({
-        contents: promptDirectives,
-        config: {
-          responseMimeType: 'application/json',
-          temperature: 0.3,
-        },
+    const response = await fetch(GROQ_API_URL, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: 'llama-3.3-70b-versatile',
+        messages: [
+          {
+            role: 'system',
+            content:
+              'You are an academic comparative analyst. Return accurate JSON only.',
+          },
+          {
+            role: 'user',
+            content: prompt,
+          },
+        ],
+        temperature: 0.3,
+        response_format: { type: 'json_object' },
       }),
-      'gemini-3.1-flash-lite',
-      ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-3.7-flash']
-    );
+    });
 
-    const raw = executionResult.parsedJson || {};
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(
+        `Groq comparison failed (${response.status}): ${errorText}`
+      );
+    }
+
+    const result = await response.json();
+    const content = result.choices?.[0]?.message?.content;
+
+    if (!content) {
+      throw new Error('Groq returned an empty comparison response.');
+    }
+
+    let raw: any;
+
+    try {
+      raw = JSON.parse(content);
+    } catch {
+      throw new Error('Groq returned invalid JSON for comparison.');
+    }
+
     return {
-      title: raw.title || `Comparative Analysis: ${studyContext?.title || 'Documents'}`,
-      overview: raw.overview || 'Detailed comparative synthesis across sources.',
-      comparedFiles: Array.isArray(raw.comparedFiles) && raw.comparedFiles.length > 0
-        ? raw.comparedFiles
-        : studyContext?.sourceFiles || ['Source Document A', 'Source Document B'],
-      keySimilarities: Array.isArray(raw.keySimilarities) ? raw.keySimilarities : [],
-      distinctDifferences: Array.isArray(raw.distinctDifferences) ? raw.distinctDifferences : [],
-      contradictingStatements: Array.isArray(raw.contradictingStatements) ? raw.contradictingStatements : [],
-      markdownTable: raw.markdownTable || '| Criterion | Source A | Source B | Synthesis |\n|---|---|---|---|',
-      synthesizedTakeaway: raw.synthesizedTakeaway || 'Both documents contribute complementary insights into the subject matter.',
+      title:
+        raw.title ||
+        `Comparative Analysis: ${studyContext?.title || 'Documents'}`,
+
+      overview:
+        raw.overview ||
+        'Detailed comparative synthesis across sources.',
+
+      comparedFiles:
+        Array.isArray(raw.comparedFiles) && raw.comparedFiles.length > 0
+          ? raw.comparedFiles
+          : sourceFiles.length > 0
+            ? sourceFiles
+            : ['Source Document A', 'Source Document B'],
+
+      keySimilarities: Array.isArray(raw.keySimilarities)
+        ? raw.keySimilarities
+        : [],
+
+      distinctDifferences: Array.isArray(raw.distinctDifferences)
+        ? raw.distinctDifferences
+        : [],
+
+      contradictingStatements: Array.isArray(raw.contradictingStatements)
+        ? raw.contradictingStatements
+        : [],
+
+      markdownTable:
+        raw.markdownTable ||
+        '| Criterion | Source A | Source B | Synthesis |\n|---|---|---|---|',
+
+      synthesizedTakeaway:
+        raw.synthesizedTakeaway ||
+        'Both documents contribute complementary insights into the subject matter.',
+
       generatedAt: new Date().toISOString(),
     };
   }
